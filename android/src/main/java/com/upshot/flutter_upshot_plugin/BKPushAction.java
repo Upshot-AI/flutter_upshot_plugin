@@ -4,61 +4,87 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
-import com.brandkinesis.BrandKinesis;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
-import java.util.Set;
 
+/**
+ * Handles Upshot push clicks: reports them to Dart (kept until Dart listens, so a cold
+ * start does not lose them), relaunches the app and reports the click to Upshot.
+ */
 public class BKPushAction extends BroadcastReceiver {
-
-    public static Map<String, String> bundleToMap(Bundle extras) {
-        Map<String, String> map = new HashMap<String, String>();
-
-        Set<String> ks = extras.keySet();
-        Iterator<String> iterator = ks.iterator();
-        while (iterator.hasNext()) {
-            String key = iterator.next();
-            map.put(key, extras.getString(key));
-        } /* from w ww .j a v a 2s .c o m */
-        return map;
-    }
 
     @Override
     public void onReceive(final Context context, Intent intent) {
-
         final Bundle bundle = intent.getExtras();
-        if (bundle != null && bundle.containsKey("bk")) {
+        if (bundle == null || !bundle.containsKey("bk")) {
+            return;
+        }
 
-            Class mainActivity = null;
-            String packageName = context.getPackageName();
-            Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(packageName);
-            String className = launchIntent.getComponent().getClassName();
-            try { // loading the Main Activity to not import it in the plugin
-                mainActivity = Class.forName(className);
-            } catch (Exception e) {
-                UpshotHelper.logException(e);
-            }
-            if (mainActivity == null) {
-                return;
-            }
-            launchIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(launchIntent);
-            BrandKinesis bkInstance = BrandKinesis.getBKInstance();
-            bkInstance.handlePushNotification(context, bundle);
+        FlutterUpshotPlugin.sendPushClickPayload(UpshotConverter.bundleToJsonString(bundle));
+        String deeplinkInfo = clickInfoToJson(intent.getStringExtra("clickInfo"));
+        if (!deeplinkInfo.isEmpty()) {
+            FlutterUpshotPlugin.sendDeeplinkInfo(deeplinkInfo);
+        }
+        FlutterUpshotPlugin.sendLegacyPushClick(bundleToMap(bundle));
 
-            if (FlutterUpshotPlugin.eventSinkChannel != null) {
-                FlutterUpshotPlugin.eventSinkChannel.success(bundleToMap(bundle));
-            } else {
-                FlutterUpshotPlugin.onEventSinkChannelListener(new EventSinkChannelCallback() {
-                    @Override
-                    public void onEventSinkChannelReady() {
-                        FlutterUpshotPlugin.eventSinkChannel.success(bundleToMap(bundle));
-                    }
-                });
+        // With <meta-data android:name="BkPushLaunchActivity"> the SDK starts the app from its
+        // visible redirection Activity and sets bkLaunched. Starting it again from here would be a
+        // background activity launch, which Android 10+ may block.
+        if (!intent.getBooleanExtra("bkLaunched", false)) {
+            Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+            if (launchIntent != null) {
+                launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                launchIntent.putExtra("actionValue", bundle.getString("actionData"));
+                launchIntent.putExtra("appData", intent.getStringExtra("appData"));
+                try {
+                    context.startActivity(launchIntent);
+                } catch (RuntimeException e) {
+                    FlutterUpshotPlugin.logException(e);
+                }
             }
         }
 
+        // Reported once the SDK is authenticated, so a cold start does not lose the
+        // push-linked activity or the read status.
+        FlutterUpshotPlugin.reportPushClick(context, bundle);
+    }
+
+    /** String extras, as the legacy {@code pushClick} stream delivered them. */
+    public static Map<String, String> bundleToMap(Bundle extras) {
+        Map<String, String> map = new HashMap<>();
+        for (String key : extras.keySet()) {
+            Object value = extras.get(key);
+            map.put(key, value != null ? String.valueOf(value) : null);
+        }
+        return map;
+    }
+
+    /** Button / image deeplinks arrive as a JSON object or as [{key, android_value}]. */
+    private static String clickInfoToJson(String clickInfo) {
+        if (clickInfo == null || clickInfo.isEmpty()) {
+            return "";
+        }
+        try {
+            return new JSONObject(clickInfo).toString();
+        } catch (Exception notAnObject) {
+            try {
+                JSONArray array = new JSONArray(clickInfo);
+                JSONObject result = new JSONObject();
+                for (int i = 0; i < array.length(); i++) {
+                    JSONObject item = array.optJSONObject(i);
+                    if (item != null) {
+                        result.put(item.optString("key"), item.optString("android_value"));
+                    }
+                }
+                return result.toString();
+            } catch (Exception notAnArray) {
+                return "";
+            }
+        }
     }
 }

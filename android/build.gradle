@@ -27,7 +27,7 @@ def safeExtGet(prop, fallback) {
 }
 
 android {
-    compileSdkVersion safeExtGet('compileSdkVersion', 35)
+    compileSdkVersion safeExtGet('compileSdkVersion', 34)
     namespace 'com.flutter.plugins.flutter_upshot_plugin'
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -35,17 +35,16 @@ android {
     }
 
     defaultConfig {
-        minSdkVersion safeExtGet('minSdkVersion', 16)
+        minSdkVersion safeExtGet('minSdkVersion', 24)
         multiDexEnabled true
     }
 }
 
 dependencies{
 
-    implementation 'com.github.Upshot-AI:upshot-android-sdk:v1.8.0x'
-    implementation "com.google.firebase:firebase-messaging:${safeExtGet('firebaseMessagingVersion', '21.1.0')}"
-    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.0.0'
-    implementation "androidx.cardview:cardview:1.0.0"
+    // Override with `ext.upshotAndroidSdk = "..."` in the app's android/build.gradle.
+    implementation safeExtGet('upshotAndroidSdk', 'com.github.upshot-git:upshottestrepo:2.1')
+    implementation "com.google.firebase:firebase-messaging:${safeExtGet('firebaseMessagingVersion', '24.0.0')}"
 
 }
 repositories {

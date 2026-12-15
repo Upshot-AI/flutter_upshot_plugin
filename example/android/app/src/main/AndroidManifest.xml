@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application
-       android:name="com.example.flutter_upshot_plugin_example.CustomApplication"
+       android:name="${applicationName}"
         android:label="flutter_upshot_plugin_example"
         android:icon="@mipmap/ic_launcher"
         android:hardwareAccelerated="true">
@@ -38,6 +38,32 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Upshot push. The tap receiver (BKPushAction), its BkPushActionReceiver meta-data
+             and POST_NOTIFICATIONS come from the plugin's manifest. -->
+
+        <!-- Renders Upshot pushes and forwards FCM tokens. Needs Firebase configured in the app
+             (google-services.json + the com.google.gms.google-services plugin). Apps that already
+             have a FirebaseMessagingService call FlutterUpshotPlugin.showUpshotPush and
+             sendRegistrationToServer from it instead. -->
+        <service
+            android:name="com.upshot.flutter_upshot_plugin.UpshotFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- The SDK opens this Activity from its own visible screen on a tap. Without it the app is
+             opened from a broadcast receiver, a background launch Android 10+ can block. -->
+        <meta-data
+            android:name="BkPushLaunchActivity"
+            android:value="com.upshot.flutter_upshot_plugin_example.MainActivity" />
+
+        <!-- Show Upshot pushes while the app is in the foreground. -->
+        <meta-data
+            android:name="UpshotAllowForegroundPush"
+            android:value="true" />
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

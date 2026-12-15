@@ -1,16 +1,12 @@
 import 'dart:async';
 import 'dart:developer';
-import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodChannel, rootBundle;
-import 'package:flutter_upshot_plugin/show_tutorial/models/interactive_tutorial/description_info.dart';
 import 'package:flutter_upshot_plugin/show_tutorial/models/interactive_tutorial/footer_info.dart';
 import 'package:flutter_upshot_plugin/show_tutorial/models/interactive_tutorial/interactive_tutorial_model.dart';
 import 'package:flutter_upshot_plugin/show_tutorial/services/tool_tip_data_class.dart';
 import 'package:flutter_upshot_plugin/show_tutorial/services/upshot_keys.dart';
 import 'package:flutter_upshot_plugin/show_tutorial/services/widget_data_class.dart';
-import 'package:flutter_upshot_plugin/show_tutorial/utilities/ui_utils.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 import 'models/interactive_tutorial/interactive_tutorial_elements_model.dart'
     as interactive_tutorial;
 import 'widget/tool_tip_widget.dart';
@@ -37,14 +33,11 @@ class ShowTutorialInheritedNotifier
 
 class ShowTutorialsModel extends ChangeNotifier {
   static const MethodChannel channel = MethodChannel('flutter_upshot_plugin');
-  final MethodChannel _channelInternal =
-      const MethodChannel('flutter_upshot_plugin_internal');
   static BuildContext? context;
   final toolTipGlobalKey = LabeledGlobalKey('toolTipKey');
   double _parentHeight = 0.0;
   Offset _parentHeightOffset = const Offset(0, 0);
   double _statusBarHeight = 0.0;
-  double _toolTipMaxHeight = 0.0;
   double get toolTipMaxHeight => _toolTipHeight;
   double _screenHeight = 0.0;
   double get screenHeight => _screenHeight;
@@ -70,36 +63,10 @@ class ShowTutorialsModel extends ChangeNotifier {
 
   Element? _scrollElement;
 
-  int _webViewHeight = 0;
-  int get webViewHeight => _webViewHeight;
-  set webViewHeight(int val) {
-    _webViewHeight = val;
-    notifyListeners();
-  }
-
-  final webViewController = WebViewController()
-    ..setJavaScriptMode(JavaScriptMode.unrestricted)
-    ..enableZoom(false)
-    ..setBackgroundColor(Colors.transparent);
-  // ..setNavigationDelegate(NavigationDelegate(
-
-  // ))
-
-  // void initializeWebView() {
-  String js = '''
-      var contentHeight = Math.max(
-        document.body.scrollHeight,
-        document.documentElement.scrollHeight,
-        document.body.offsetHeight,
-        document.documentElement.offsetHeight,
-        document.body.clientHeight,
-        document.documentElement.clientHeight
-      );
-      console.log("The height is"+contentHeight.toString());
-      ContentHeight.postMessage(contentHeight.toString());
-    ''';
-  //   webViewController.runJavaScript(js);
-  // }
+  /// Caps the tooltip when it fits neither above nor below the target; the
+  /// description then scrolls. Null means the default cap (half the screen).
+  double? _toolTipMaxHeightOverride;
+  double? get toolTipMaxHeightOverride => _toolTipMaxHeightOverride;
 
   Orientation _orientation = Orientation.portrait;
   Orientation get orientation => _orientation;
@@ -320,10 +287,9 @@ class ShowTutorialsModel extends ChangeNotifier {
           (1 - ((tutorialList[_selectedIndex].position ?? 50) / 100));
       statusBarHeight =
           statusBarHeight == 0.0 ? _statusBarHeight : statusBarHeight;
-      if (positionValue + (_toolTipHeight + _webViewHeight) > _screenHeight) {
+      if (positionValue + _toolTipHeight > _screenHeight) {
         toolTipDataClass = ToolTipDataClass(
-            isUp: false,
-            yAxis: _screenHeight - (_toolTipHeight + _webViewHeight));
+            isUp: false, yAxis: _screenHeight - _toolTipHeight);
         isVisible = true;
       } else if (positionValue <= statusBarHeight) {
         toolTipDataClass =
@@ -338,36 +304,26 @@ class ShowTutorialsModel extends ChangeNotifier {
   }
 
   ToolTipDataClass _getValue(WidgetDataClass widgetDataClass) {
-    late double yAxis;
-    // Dimensions when the [ToolTipWidget] will overlap.
-    double upperSize = widgetDataClass.yAxis - 30;
-    double lowerSize = _screenHeight - (widgetDataClass.maxYAxis + 80);
-    if ((_screenHeight - (widgetDataClass.maxYAxis)) >
-        (_toolTipHeight + _webViewHeight) + 40) {
-      yAxis = widgetDataClass.maxYAxis + 10;
-      return ToolTipDataClass(isUp: true, yAxis: yAxis);
-    } else if (widgetDataClass.yAxis > (_toolTipHeight + _webViewHeight) + 40) {
-      yAxis = widgetDataClass.yAxis - (_toolTipHeight + _webViewHeight) - 10;
-      return ToolTipDataClass(isUp: false, yAxis: yAxis);
-    } else {
-      if (upperSize > lowerSize) {
-        if (upperSize > 200) {
-          _webViewHeight =
-              (widgetDataClass.yAxis - _toolTipHeight - 30).toInt();
-        }
-        // yAxis=widgetDataClass.yAxis -
-        return ToolTipDataClass(isUp: false, yAxis: 30);
-      } else {
-        if (lowerSize > 200) {
-          _webViewHeight =
-              (_screenHeight - widgetDataClass.maxYAxis - _toolTipHeight)
-                  .toInt();
-        }
-        return ToolTipDataClass(
-            isUp: true,
-            yAxis: _screenHeight - (_toolTipHeight + _webViewHeight));
-      }
+    const gap = 10.0;
+    const margin = 30.0;
+    final spaceBelow = _screenHeight - widgetDataClass.maxYAxis;
+    if (spaceBelow > _toolTipHeight + 40) {
+      return ToolTipDataClass(
+          isUp: true, yAxis: widgetDataClass.maxYAxis + gap);
+    } else if (widgetDataClass.yAxis > _toolTipHeight + 40) {
+      return ToolTipDataClass(
+          isUp: false, yAxis: widgetDataClass.yAxis - _toolTipHeight - gap);
     }
+    // Fits on neither side: cap it to the roomier side so it never covers the
+    // target; the description scrolls inside the cap.
+    final spaceAbove = widgetDataClass.yAxis - margin - gap;
+    final spaceUnder = spaceBelow - gap - margin;
+    if (spaceAbove > spaceUnder) {
+      _toolTipMaxHeightOverride = spaceAbove;
+      return ToolTipDataClass(isUp: false, yAxis: margin);
+    }
+    _toolTipMaxHeightOverride = spaceUnder;
+    return ToolTipDataClass(isUp: true, yAxis: widgetDataClass.maxYAxis + gap);
   }
 
   /// Getting [Offset] from the [RenderObject] bt converting it into Vector3 matrix
@@ -388,7 +344,6 @@ class ShowTutorialsModel extends ChangeNotifier {
   void getScreenDetails(BuildContext context) {
     final mediaQueryData = MediaQuery.of(context);
     _screenHeight = mediaQueryData.size.height;
-    _toolTipMaxHeight = mediaQueryData.size.height * 0.5;
     _screenWidth = mediaQueryData.size.width;
     _parentHeight = mediaQueryData.size.height;
     if (_statusBarHeight == 0.0) {
@@ -576,22 +531,15 @@ class ShowTutorialsModel extends ChangeNotifier {
   }
 
   void previousTap() {
-    _webViewHeight = 0;
     _isVisible = false;
     _canShow = false;
     _currentWidget = null;
     selectedIndex = _selectedIndex - 1;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await calculateHeightWebView();
-      getWebViewHeight();
-      // getToolTipSize();
-      // getYAxis(index: selectedIndex);
-    });
+    layoutCurrentStep();
     notifyListeners();
   }
 
   void nextTap(BuildContext context) {
-    webViewHeight = 0;
     if (_selectedIndex + 1 < tutorialList.length) {
       if (((tutorialList[_selectedIndex].footer?.nextButton?.actionType ?? 0) ==
           6)) {
@@ -599,14 +547,7 @@ class ShowTutorialsModel extends ChangeNotifier {
         isVisible = false;
         canShow = false;
         _currentWidget = null;
-        WidgetsBinding.instance.addPostFrameCallback((_) async {
-          await calculateHeightWebView();
-          getWebViewHeight();
-          // getToolTipSize();
-          // getYAxis(index: _selectedIndex);
-          // getWebViewHeight();
-          // calculateHeightWebView();
-        });
+        layoutCurrentStep();
         if (_maxCount < _selectedIndex) {
           _maxCount++;
           notifyListeners();
@@ -711,6 +652,8 @@ class ShowTutorialsModel extends ChangeNotifier {
     try {
       _interactiveTutorialModel = InteractiveTutorialModel.fromJson(data);
       tutorialList.addAll(_interactiveTutorialModel?.elements ?? []);
+      // Hidden until layoutCurrentStep() has measured and positioned it.
+      _isVisible = false;
     } catch (e) {
       log(e.toString());
     }
@@ -749,60 +692,37 @@ class ShowTutorialsModel extends ChangeNotifier {
     return false;
   }
 
-  String descriptionText(String? text, BuildContext context) {
-    final fontName = (tutorialList[_selectedIndex].description?.fontName != '')
-        ? 'font-family: ${tutorialList[_selectedIndex].description?.fontName};'
-        : 'font-family: Arial, sans-serif;';
-    // final pixelRatio = Platform.isAndroid
-    //     ? getDevicePixelRatio(context) /
-    //         (orientation == Orientation.landscape ? 2 : 1)
-    //     : 1;
-
-    final fontSize = tutorialList[_selectedIndex].description?.fontSize ?? 16;
-    final finalFontSize = Platform.isAndroid
-        ? getUserTextScaleFactor(context, fontSize.toDouble() + 2) /
-            (orientation == Orientation.landscape ? 2 : 1)
-        : fontSize;
-    String newText = '''
- <!DOCTYPE html>
-<html>
-<head>
-<style>
-body {padding: 0px; margin: 0px; $fontName }
-p {font-size: ${(finalFontSize)}px; padding: 0px; margin: 0px; $fontName }
-div {padding: 0px; margin: 0px; $fontName }
-</style>
-</head>
-<body> $text
-</body>
-</html>
-''';
-    if (text != null && text != "") {
-      if (_interactiveTutorialModel?.inboxVariable != null &&
-          (_interactiveTutorialModel?.inboxVariable?.isNotEmpty ?? false)) {
-        Map<String, dynamic> inboxVariable =
-            _interactiveTutorialModel!.inboxVariable!;
-        for (var element in inboxVariable.keys) {
-          if (element != "" && text.contains(element)) {
-            newText =
-                newText.replaceAll(element, inboxVariable[element].toString());
-          }
+  /// The current step's description HTML with inbox variables substituted.
+  String descriptionHtml() {
+    var text = tutorialList[_selectedIndex].description?.text ?? '';
+    final inboxVariable = _interactiveTutorialModel?.inboxVariable;
+    if (text.isNotEmpty && inboxVariable != null) {
+      for (final element in inboxVariable.keys) {
+        if (element != "") {
+          text = text.replaceAll(element, inboxVariable[element].toString());
         }
-        // print(text);
-        return newText;
-      } else {
-        return newText;
       }
-    } else {
-      return '';
     }
+    return text;
+  }
+
+  /// Base style for the description; inline HTML styles override it. Font
+  /// sizes are logical pixels and follow the system text scale via [Text].
+  TextStyle descriptionStyle() {
+    final description = tutorialList[_selectedIndex].description;
+    final fontName = description?.fontName ?? '';
+    return TextStyle(
+      color: Colors.black,
+      fontSize: (description?.fontSize ?? 16).toDouble(),
+      fontFamily: fontName.isNotEmpty ? fontName : null,
+    );
   }
 
   void disposeViewModel() {
     _currentToolTipDataClass = null;
     _scrollElement = null;
     _currentWidget = null;
-    _webViewHeight = 0;
+    _toolTipMaxHeightOverride = null;
     _screenHeight = 0.0;
     _screenWidth = 0.0;
     _toolTipHeight = 0.0;
@@ -873,41 +793,16 @@ div {padding: 0px; margin: 0px; $fontName }
     return fontStyle?.contains('underline') ?? false;
   }
 
-  ///////////
-
-  FutureOr<void> calculateHeightWebView() async {
-    if (tutorialList[_selectedIndex].description != null) {
-      final data = tutorialList[_selectedIndex].description!;
-
-      // data.fontSize = (data.fontSize ?? 16) - 1;
-      // data.fontSize = fontSize - 1;
-      final descriptionInfo = DescriptionInfo(
-          text: data.text,
-          bgColor: data.bgColor,
-          fontName: data.fontName,
-          fontSize: (data.fontSize ?? 16) - 1,
-          opacity: data.opacity);
-      channel.invokeMethod("fetchWebViewHeight", descriptionInfo.toMap());
-    } else {
-      log('Description is empty');
-    }
-  }
-
-  void getWebViewHeight() {
-    try {
-      _channelInternal.setMethodCallHandler((call) async {
-        if (call.method == "webViewHeight") {
-          // double _webHeight = ;
-          webViewHeight = ((_toolTipHeight + call.arguments) > _toolTipMaxHeight
-                  ? _toolTipMaxHeight - _toolTipHeight
-                  : call.arguments)
-              .toInt();
-          getToolTipSize();
-          getYAxis(index: _selectedIndex);
-        }
-      });
-    } catch (e) {
-      log("The issue is ${e.toString()}");
-    }
+  /// Positions the tooltip for the current step. Waits one frame so the
+  /// tooltip is measured with this step's description already laid out.
+  void layoutCurrentStep() {
+    _toolTipMaxHeightOverride = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (toolTipGlobalKey.currentContext == null || tutorialList.isEmpty) {
+        return;
+      }
+      getToolTipSize();
+      getYAxis(index: _selectedIndex);
+    });
   }
 }

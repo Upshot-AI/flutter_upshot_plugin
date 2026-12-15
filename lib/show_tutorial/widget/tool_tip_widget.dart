@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_upshot_plugin/show_tutorial/show_tutorials_viewmodel.dart';
 import '../services/auto_size_text.dart';
 import '../services/tool_tip_clipper.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import '../services/upshot_html_text.dart';
 
 /// [ToolTipWidget] is the widget which will be describing widget for the highlighted widget.
 class ToolTipWidget extends StatefulWidget {
@@ -20,9 +20,7 @@ class _ToolTipWidgetState extends State<ToolTipWidget> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ShowTutorialsModel.instance.getToolTipSize();
-    });
+    ShowTutorialsModel.instance.layoutCurrentStep();
   }
 
   @override
@@ -53,19 +51,19 @@ class _ToolTipWidgetState extends State<ToolTipWidget> {
         child: Stack(
           children: [
             (tutorial.bgImage != null && tutorial.bgImage != "")
-                ? Image.network(
-                    tutorial.bgImage!,
-                    filterQuality: FilterQuality.high,
-                    fit: tutorial.scaleType == 2
-                        ? BoxFit.fill
-                        : tutorial.scaleType == 3
-                            ? BoxFit.contain
-                            : null,
-                    repeat: tutorial.scaleType == 1
-                        ? ImageRepeat.repeat
-                        : ImageRepeat.noRepeat,
-                    height: model.toolTipHeight + model.webViewHeight,
-                    width: double.infinity,
+                ? Positioned.fill(
+                    child: Image.network(
+                      tutorial.bgImage!,
+                      filterQuality: FilterQuality.high,
+                      fit: tutorial.scaleType == 2
+                          ? BoxFit.fill
+                          : tutorial.scaleType == 3
+                              ? BoxFit.contain
+                              : null,
+                      repeat: tutorial.scaleType == 1
+                          ? ImageRepeat.repeat
+                          : ImageRepeat.noRepeat,
+                    ),
                   )
                 : const SizedBox(),
             Container(
@@ -75,72 +73,24 @@ class _ToolTipWidgetState extends State<ToolTipWidget> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Flexible(
+                    // Scrolls only when the description is taller than the
+                    // space the tooltip is capped to.
                     child: SingleChildScrollView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      child: Column(
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              color: model.getColor(
-                                      tutorial.description?.bgColor,
-                                      tutorial.description?.opacity ?? 1) ??
-                                  model.getColor("#FFFFFF", 1),
-                            ),
-                            padding: widget.isUp
-                                ? const EdgeInsets.fromLTRB(10, 30, 10, 10)
-                                : const EdgeInsets.fromLTRB(10, 10, 10, 10),
-                            child: SizedBox(
-                              height: model.webViewHeight.toDouble(),
-                              child: WebViewWidget(
-                                controller: model.webViewController
-                                  ..loadHtmlString(model.descriptionText(
-                                      tutorial.description?.text, context))
-                                  ..setNavigationDelegate(NavigationDelegate(
-                                    onPageFinished: (url) {
-                                      // model.webViewController.runJavaScript(
-                                      //     'document.body.style.overflow = "hidden";');
-                                    },
-                                  )),
-                              ),
-                            ),
-                          )
-                          // Html(
-                          //   data: model.descriptionText(
-                          //       tutorial.description?.text),
-                          //   style: {
-                          //     "div": Style(
-                          //       fontSize: FontSize(
-                          //           (tutorial.description?.fontSize)
-                          //               ?.toDouble()),
-                          //       fontFamily: tutorial.description?.fontName,
-                          //     ),
-                          //     "p": Style(
-                          //       fontSize: FontSize(
-                          //           (tutorial.description?.fontSize)
-                          //               ?.toDouble()),
-                          //       fontFamily: tutorial.description?.fontName,
-                          //     ),
-                          //     "span": Style(
-                          //       fontSize: FontSize(
-                          //           (tutorial.description?.fontSize)
-                          //               ?.toDouble()),
-                          //       fontFamily: tutorial.description?.fontName,
-                          //     ),
-                          //     "li": Style(
-                          //         fontSize: FontSize(
-                          //             (tutorial.description?.fontSize)
-                          //                 ?.toDouble()),
-                          //         fontFamily:
-                          //             tutorial.description?.fontName),
-                          //     "ul": Style(
-                          //         fontSize: FontSize(
-                          //             (tutorial.description?.fontSize)
-                          //                 ?.toDouble()),
-                          //         fontFamily:
-                          //             tutorial.description?.fontName),
-                          //   },
-                          // )),
-                        ],
+                      physics: const ClampingScrollPhysics(),
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: model.getColor(tutorial.description?.bgColor,
+                                  tutorial.description?.opacity ?? 1) ??
+                              model.getColor("#FFFFFF", 1),
+                        ),
+                        padding: widget.isUp
+                            ? const EdgeInsets.fromLTRB(10, 30, 10, 10)
+                            : const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                        child: UpshotHtmlText(
+                          html: model.descriptionHtml(),
+                          baseStyle: model.descriptionStyle(),
+                        ),
                       ),
                     ),
                   ),

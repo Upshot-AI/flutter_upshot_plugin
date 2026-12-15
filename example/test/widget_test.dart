@@ -1,30 +1,31 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility that Flutter provides. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-// ignore: avoid_relative_lib_imports
-import '../lib/home_screen.dart';
-// import '../lib/home_screen.dart';
-
-// import 'package:flutter_upshot_plugin_example/main.dart';
+import 'package:flutter_upshot_plugin_example/main.dart';
 
 void main() {
-  testWidgets('Verify Platform version', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const DemoApp());
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final calls = <String>[];
 
-    // Verify that platform version is retrieved.
-    expect(
-      find.byWidgetPredicate(
-        (Widget widget) =>
-            widget is Text && widget.data!.startsWith('Running on:'),
-      ),
-      findsOneWidget,
-    );
+  setUp(() {
+    calls.clear();
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(const MethodChannel('flutter_upshot_plugin'), (call) async {
+      calls.add(call.method);
+      return call.method == 'getSDKVersion' ? '2.0.0' : null;
+    });
+    messenger.setMockMethodCallHandler(
+        const MethodChannel('flutter_upshot_plugin/events'), (_) async => null);
+  });
+
+  testWidgets('initialises Upshot and lists the sample features', (tester) async {
+    await tester.pumpWidget(const UpshotSampleApp());
+    await tester.pumpAndSettle();
+
+    expect(calls, containsAll(['initializeUpshotUsingOptions', 'registerForPush']));
+    expect(find.text('SDK = 2.0.0'), findsOneWidget);
+    expect(find.text('Survey'), findsOneWidget);
+
+    await tester.tap(find.text('Survey'));
+    expect(calls.last, 'showActivityWithType');
   });
 }

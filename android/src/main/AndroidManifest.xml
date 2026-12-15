@@ -1,2 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- Receives Upshot push taps. The SDK sends the tap to the class named by the
+             BkPushActionReceiver meta-data; without it the tap is a package broadcast that
+             no receiver is registered for, and the plugin never sees it. -->
+        <receiver
+            android:name="com.upshot.flutter_upshot_plugin.BKPushAction"
+            android:exported="false" />
+
+        <meta-data
+            android:name="BkPushActionReceiver"
+            android:value="com.upshot.flutter_upshot_plugin.BKPushAction" />
+    </application>
 </manifest>
