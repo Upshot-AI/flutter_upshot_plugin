@@ -51,6 +51,9 @@ const allUpshotEvents = [
 
 final _subscriptions = <StreamSubscription<Map<String, dynamic>>>[];
 
+/// While the smoke test runs, events are only logged: no dialogs, no campaign requests.
+bool quietUpshotHandlers = false;
+
 /// What the app does with an event besides logging it.
 final Map<String, void Function(Map<String, dynamic>)> _handlers = {
   UpshotEvents.authStatus: (body) {
@@ -74,17 +77,19 @@ final Map<String, void Function(Map<String, dynamic>)> _handlers = {
 /// Listens to every event, then initialises the SDK. One listener per event:
 /// events raised before it was added (the auth result, the push tap that
 /// launched the app) go only to the first listener.
-void startUpshot() {
+void startUpshot({bool unattended = false}) {
+  quietUpshotHandlers = unattended;
   if (_subscriptions.isEmpty) {
     for (final event in allUpshotEvents) {
       _subscriptions.add(FlutterUpshotPlugin.addListener(event, (body) {
         debugPrint('Upshot event $event: $body');
         UpshotEventLog.instance.add(event, body);
-        _handlers[event]?.call(body);
+        if (!quietUpshotHandlers) _handlers[event]?.call(body);
       }));
     }
   }
   initialiseUpshot();
+  if (unattended) return; // the permission dialog and campaigns would block the smoke test
   FlutterUpshotPlugin.registerForPushNotifications();
   FlutterUpshotPlugin.showActivity(UpshotActivityType.any, 'Upshot_AppLaunch');
 }

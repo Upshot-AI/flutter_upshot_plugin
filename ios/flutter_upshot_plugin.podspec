@@ -18,13 +18,8 @@ Pod::Spec.new do |s|
   # Same pins as react-native-upshotsdk; set to the published Upshot 2.0 pod when it is released.
   s.dependency "Upshot", "1.7"
   s.dependency "UpshotPush", "1.0.0"
-  s.platform = :ios, '13.4'
+  s.platform = :ios, '15.0'
   s.frameworks = 'CoreLocation', 'UserNotifications'
 
-  # Flutter.framework does not contain a i386 slice.
   s.swift_version = '5.0'
-  s.pod_target_xcconfig = {
-      'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'arm64'
-  }
-  s.user_target_xcconfig = { 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'arm64' }
 end

@@ -31,6 +31,9 @@
 .pub/
 /build/
 
+# Local Upshot iOS SDK (scripts/link-local-ios-sdk.sh)
+/ios/LocalPods/
+
 # Web related
 
 # Symbolication related

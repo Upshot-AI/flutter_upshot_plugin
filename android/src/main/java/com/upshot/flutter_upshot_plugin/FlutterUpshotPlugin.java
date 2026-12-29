@@ -267,7 +267,7 @@ public class FlutterUpshotPlugin implements FlutterPlugin, MethodCallHandler, Ac
             /* Initialisation */
             case "initializeUpshotUsingOptions": {
                 Map<?, ?> options = call.arguments();
-                UpshotLifecycle.get().initUsingOptions(appContext, initBundle(options));
+                UpshotLifecycle.get().initUsingOptions(appContext, activity, initBundle(options));
                 fetchTokenFromFirebaseSdk();
                 result.success(null);
                 break;
@@ -384,7 +384,13 @@ public class FlutterUpshotPlugin implements FlutterPlugin, MethodCallHandler, Ac
                 break;
             }
             case "disableUser":
-                bk.disableUser(appContext, result::success);
+                // Before authentication the SDK ignores the call and never calls back, which
+                // would leave the Dart future pending forever.
+                if (bk.isBkAuthenticated()) {
+                    bk.disableUser(appContext, result::success);
+                } else {
+                    result.success(false);
+                }
                 break;
 
             /* Activities */

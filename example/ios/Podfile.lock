@@ -1,36 +1,35 @@
 PODS:
   - Flutter (1.0.0)
-  - flutter_upshot_plugin (1.0.0):
+  - flutter_upshot_plugin (2.0.0):
     - Flutter
-    - Upshot
-  - Upshot (1.6.8)
-  - webview_flutter_wkwebview (0.0.1):
-    - Flutter
-    - FlutterMacOS
+    - Upshot (= 1.7)
+    - UpshotPush (= 1.0.0)
+  - Upshot (1.7)
+  - UpshotPush (1.0.0)
 
 DEPENDENCIES:
   - Flutter (from `Flutter`)
   - flutter_upshot_plugin (from `.symlinks/plugins/flutter_upshot_plugin/ios`)
-  - webview_flutter_wkwebview (from `.symlinks/plugins/webview_flutter_wkwebview/darwin`)
+  - Upshot (from `./LocalPods`)
 
 SPEC REPOS:
   trunk:
-    - Upshot
+    - UpshotPush
 
 EXTERNAL SOURCES:
   Flutter:
     :path: Flutter
   flutter_upshot_plugin:
     :path: ".symlinks/plugins/flutter_upshot_plugin/ios"
-  webview_flutter_wkwebview:
-    :path: ".symlinks/plugins/webview_flutter_wkwebview/darwin"
+  Upshot:
+    :path: "./LocalPods"
 
 SPEC CHECKSUMS:
   Flutter: e0871f40cf51350855a761d2e70bf5af5b9b5de7
-  flutter_upshot_plugin: df506a8ff1164b49285cad73250ae7623a3e5145
-  Upshot: cd2ef6fc1ed65a510d40cae867529b3b3d430102
-  webview_flutter_wkwebview: 1821ceac936eba6f7984d89a9f3bcb4dea99ebb2
+  flutter_upshot_plugin: 2d0b0c06650fb1d654b06bd18a1febf1218ab14c
+  Upshot: db6e52b071571e06fbd6f10877aa3a14ac886308
+  UpshotPush: a2e4a9481bc56e07fec5cd28d673b78e16d04af3
 
-PODFILE CHECKSUM: 4e8f8b2be68aeea4c0d5beb6ff1e79fface1d048
+PODFILE CHECKSUM: 5e4dd9c5fd4f1680a2159de1cf0030004241ca69
 
 COCOAPODS: 1.16.2

@@ -49,16 +49,63 @@ function parsePushPayload(event) {
   }
 }
 
+function isOn(value) {
+  return value === true || value === "true" || value === 1;
+}
+
+// The payload's action buttons. Entries without an action or title are
+// dropped: the browser rejects the whole notification for one of them.
+function payloadActions(payload) {
+  var actions = payload && payload.actions;
+  if (typeof actions === "string") {
+    try {
+      actions = JSON.parse(actions);
+    } catch (e) {
+      return [];
+    }
+  }
+  if (!Array.isArray(actions)) {
+    return [];
+  }
+  return actions.filter((a) => a && a.action && a.title);
+}
+
+// Only what the payload has is set, and only in the types showNotification
+// accepts - it throws on a bad one, and no notification would be shown.
+function notificationOptions(payload) {
+  var options = {
+    body: payload.body || payload.message || "",
+    data: payload,
+    requireInteraction: isOn(payload.requireInteraction),
+    silent: isOn(payload.silent),
+  };
+  ["icon", "badge", "image", "tag"].forEach((key) => {
+    if (payload[key]) {
+      options[key] = String(payload[key]);
+    }
+  });
+  // vibrate together with silent is a TypeError.
+  if (Array.isArray(payload.vibrate) && !options.silent) {
+    options.vibrate = payload.vibrate;
+  }
+  var actions = payloadActions(payload);
+  if (actions.length > 0) {
+    options.actions = actions.map((a) => {
+      var button = { action: String(a.action), title: String(a.title) };
+      if (a.icon) {
+        button.icon = String(a.icon);
+      }
+      return button;
+    });
+  }
+  return options;
+}
+
 self.addEventListener("push", (event) => {
   var payload = parsePushPayload(event);
 
   var title = payload.title || "Upshot";
-  var options = {
-    body: payload.body || payload.message || "",
-    icon: payload.icon,
-    badge: payload.badge,
-    data: payload,
-  };
+  var options = notificationOptions(payload);
 
   event.waitUntil(
     Promise.all([
@@ -78,8 +125,8 @@ self.addEventListener("push", (event) => {
 // PUSH-08: a notification click reaches a page with the SDK.
 // - The click is kept as "pending" (Cache Storage, so it survives the worker
 //   being stopped) until a page reports it handled.
-// - A payload URL (url / link / click_action, http(s) only) opens in a new
-//   window; otherwise an open window of the site is focused - the focused
+// - An action button's own link, else the payload URL (url / link /
+//   click_action), http(s) only, opens in a new window; otherwise an open window of the site is focused - the focused
 //   one, else a visible one, else the first (it used to be clients[0], any
 //   tab) - and gets the click; with none open, "/" is opened.
 // - A page that wasn't listening yet (one this worker just opened, or one
@@ -131,8 +178,28 @@ function clearPendingClick() {
     .catch(() => {});
 }
 
-function clickUrl(payload) {
-  var raw = payload && (payload.url || payload.link || payload.click_action);
+// The clicked button's link: its url / link, or its action when that is
+// itself a link ("https://..." or "/path"). A plain id ("buy") has none.
+function actionUrl(payload, action) {
+  if (!action) {
+    return null;
+  }
+  var button = payloadActions(payload).filter((a) => String(a.action) === action)[0];
+  var own = button && httpUrl(button.url || button.link);
+  if (own) {
+    return own;
+  }
+  return /^(https?:\/\/|\/)/i.test(action) ? httpUrl(action) : null;
+}
+
+function clickUrl(payload, action) {
+  return (
+    actionUrl(payload, action) ||
+    httpUrl(payload && (payload.url || payload.link || payload.click_action))
+  );
+}
+
+function httpUrl(raw) {
   if (typeof raw !== "string" || raw === "") {
     return null;
   }
@@ -158,7 +225,7 @@ self.addEventListener("notificationclick", (event) => {
   // Which action button was clicked ("" for the notification itself) -
   // reported as button_Id, as on iOS.
   var action = event.action || "";
-  var url = clickUrl(payload);
+  var url = clickUrl(payload, action);
 
   event.waitUntil(
     savePendingClick(payload, action).then(() =>

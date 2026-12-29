@@ -187,7 +187,7 @@ Subscribe with `FlutterUpshotPlugin.addListener(name, handler)` or `FlutterUpsho
 ## Requirements
 
 - Dart ≥ 3.4, Flutter ≥ 3.22
-- iOS 13.4+
+- iOS 15.0+
 - Android API 24+ (`minSdk 24`)
 - Android push is optional. Firebase (`google-services.json` and the `com.google.gms.google-services` Gradle plugin) is needed only if your app uses push; without it the SDK runs normally and just gets no device token. The plugin bundles `firebase-messaging` 24.0.0 (override with `firebaseMessagingVersion`).
 - Web: browsers supported by the Upshot JS SDK 2.0. Builds as JavaScript or WebAssembly (`flutter build web --wasm`).

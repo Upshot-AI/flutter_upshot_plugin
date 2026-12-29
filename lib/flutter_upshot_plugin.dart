@@ -144,7 +144,8 @@ class FlutterUpshotPlugin {
     return sendUserDetails({UpshotProfileAttributes.appuID: ''});
   }
 
-  /// Disables (GDPR delete) the current user.
+  /// Disables (GDPR delete) the current user. Returns `false` when the request
+  /// failed or, on Android, when the SDK is not authenticated yet.
   static Future<bool> disableUser() async {
     return await _channel.invokeMethod<bool>('disableUser') ?? false;
   }

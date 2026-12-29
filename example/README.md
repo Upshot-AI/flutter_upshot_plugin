@@ -17,7 +17,7 @@ The app ID and owner ID are in [lib/src/upshot_setup.dart](lib/src/upshot_setup.
 ## Requirements
 
 - Flutter 3.22 or later (Dart 3.4). The repo pins Flutter **3.32.0** with [FVM](https://fvm.app) (`.fvmrc` in the plugin root).
-- **iOS:** Xcode, CocoaPods and an iOS 13.4+ simulator or device.
+- **iOS:** Xcode, CocoaPods and an iOS 15.0+ simulator or device.
 - **Android:**
   - Android SDK, with minSdk 24 and compileSdk 34 or later.
   - JDK 17. Gradle 8.12 does not run on JDK 25, the JDK bundled with recent Android Studio releases.
@@ -36,6 +36,14 @@ fvm flutter pub get
 ```
 
 ## Run on iOS
+
+The example uses a local `Upshot.xcframework` instead of the published `Upshot` pod. Link it before the first run, and again whenever the framework is rebuilt:
+
+```sh
+example/scripts/link-local-ios-sdk.sh [path/to/Upshot.xcframework]
+```
+
+Then:
 
 ```sh
 cd example
@@ -73,7 +81,7 @@ fvm flutter build apk --debug
 # build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-The Upshot Android SDK comes from JitPack (`com.github.upshot-git:upshottestrepo:2.1` by default). To build against a different SDK artifact, set it in `android/build.gradle.kts`:
+The Upshot Android SDK comes from JitPack (`com.github.upshot-git:upshottestrepo:2.2` by default). To build against a different SDK artifact, set it in `android/build.gradle.kts`:
 
 ```kotlin
 extra["upshotAndroidSdk"] = "<group>:<artifact>:<version>"
@@ -114,3 +122,15 @@ cd example
 fvm flutter analyze
 fvm flutter test
 ```
+
+## Smoke test
+
+Open **Smoke test** in the example app, or run it unattended:
+
+```bash
+scripts/run_smoke_test.sh <device id>   # ids: fvm flutter devices
+```
+
+It calls every public method, sends the app to the background and back to check the session timeout, and
+exits 1 if a check fails. It sends real events, overwrites the user's profile, disables a user it creates
+and resets the local Upshot data, so use a test app.

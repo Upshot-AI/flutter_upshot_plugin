@@ -7,6 +7,8 @@ import 'src/notifications_screen.dart';
 import 'src/push_screen.dart';
 import 'src/rewards_screen.dart';
 import 'src/session_screen.dart';
+import 'src/smoke_test.dart';
+import 'src/smoke_test_screen.dart';
 import 'src/tutorial_screens.dart';
 import 'src/ui.dart';
 import 'src/upshot_setup.dart';
@@ -59,7 +61,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    startUpshot();
+    startUpshot(unattended: smokeTestUnattended);
+    if (smokeTestUnattended) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _open(const SmokeTestScreen()));
+    }
     FlutterUpshotPlugin.upshotSDKVersion().then((v) {
       if (mounted) setState(() => _sdkVersion = v ?? '');
     });
@@ -132,6 +137,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: ListView(
         children: [
+          _tile('Smoke Test', () => _open(const SmokeTestScreen()),
+              subtitle: 'Every plugin method, plus background/foreground sessions'),
           const SectionHeader('Actions'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
